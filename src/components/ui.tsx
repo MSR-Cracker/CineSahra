@@ -1,4 +1,4 @@
-import { Globe } from '@phosphor-icons/react';
+import { Check, GearSix, Globe, Translate } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LOCALES, LOCALE_NAMES, t, type Locale } from '../lib/i18n';
 
@@ -71,50 +71,141 @@ export function TaglineReveal({ text }: { text: string }) {
   );
 }
 
-export function LanguageSwitcher({
-  locale,
-  onChange,
-}: {
+export interface SettingsMenuProps {
   locale: Locale;
-  onChange: (locale: Locale) => void;
-}) {
+  onLocale: (locale: Locale) => void;
+  displayName?: string;
+  onSaveName?: (name: string) => void;
+  autoTranslate?: boolean;
+  onAutoTranslate?: (value: boolean) => void;
+}
+
+/** Gear button opening a settings popover: language, display name,
+ *  and the automatic translation switch. Replaces the old wide
+ *  language select that overflowed small screens. */
+export function SettingsMenu({ locale, onLocale, displayName, onSaveName, autoTranslate, onAutoTranslate }: SettingsMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(displayName ?? '');
+  const [lastDisplayName, setLastDisplayName] = useState(displayName ?? '');
+  if ((displayName ?? '') !== lastDisplayName) {
+    setLastDisplayName(displayName ?? '');
+    setName(displayName ?? '');
+  }
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
-    <label className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 caption-4 text-muted transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-surface-3 focus-within:ring-2 focus-within:ring-accent">
-      <Globe size={16} aria-hidden />
-      <span className="sr-only">{t(locale, 'language')}</span>
-      <select
-        value={locale}
-        onChange={(e) => onChange(e.target.value as Locale)}
-        className="bg-transparent text-ink caption-4 focus:outline-none cursor-pointer"
-        aria-label={t(locale, 'language')}
+    <div ref={rootRef} className="relative shrink-0">
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={t(locale, 'settings')}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
       >
-        {LOCALES.map((code) => (
-          <option key={code} value={code} className="bg-surface text-ink">
-            {LOCALE_NAMES[code]}
-          </option>
-        ))}
-      </select>
-    </label>
+        <GearSix size={20} aria-hidden />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={t(locale, 'settings')}
+          className="absolute end-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-3xl border border-line bg-surface p-4 shadow-2xl shadow-black/60"
+        >
+          <p className="caption-3 inline-flex items-center gap-2 text-muted">
+            <Globe size={16} aria-hidden />
+            {t(locale, 'language')}
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-1">
+            {LOCALES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                role="menuitemradio"
+                aria-checked={locale === code}
+                onClick={() => onLocale(code)}
+                className={`flex items-center justify-between rounded-xl px-3 py-2 caption-4 transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  locale === code ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-surface-3'
+                }`}
+              >
+                {LOCALE_NAMES[code]}
+                {locale === code && <Check size={14} aria-hidden />}
+              </button>
+            ))}
+          </div>
+
+          {onSaveName && (
+            <div className="mt-4 border-t border-line pt-4">
+              <label className="caption-3 block text-muted" htmlFor="settings-name">
+                {t(locale, 'yourName')}
+              </label>
+              <div className="mt-2 flex gap-2">
+                <input
+                  id="settings-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value.slice(0, 40))}
+                  className="field min-w-0 px-3 py-2"
+                />
+                <button
+                  type="button"
+                  className="btn-small shrink-0"
+                  disabled={!name.trim() || name.trim() === (displayName ?? '')}
+                  onClick={() => onSaveName(name.trim())}
+                >
+                  {t(locale, 'save')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {onAutoTranslate && (
+            <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 border-t border-line pt-4">
+              <span className="caption-3 inline-flex items-center gap-2 text-ink">
+                <Translate size={16} className="text-accent" aria-hidden />
+                {t(locale, 'autoTranslate')}
+              </span>
+              <input
+                type="checkbox"
+                checked={autoTranslate ?? true}
+                onChange={(e) => onAutoTranslate(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-[#2296ff]"
+                aria-label={t(locale, 'autoTranslateHint')}
+              />
+            </label>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
 export function Logo({ locale, onHome }: { locale: Locale; onHome?: () => void }) {
   const inner = (
     <>
-      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-ink" aria-hidden>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M8 5.5v13l11-6.5z" />
-        </svg>
-      </span>
-      <span className="title-2">{t(locale, 'brand')}</span>
+      <img src="/logo.webp" alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-xl object-cover" />
+      <span className="title-2 whitespace-nowrap">{t(locale, 'brand')}</span>
     </>
   );
-  if (!onHome) return <span className="inline-flex items-center gap-2">{inner}</span>;
+  if (!onHome) return <span className="inline-flex min-w-0 items-center gap-2">{inner}</span>;
   return (
     <button
       type="button"
       onClick={onHome}
-      className="inline-flex items-center gap-2 rounded-full transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="inline-flex min-w-0 items-center gap-2 rounded-full transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       {inner}
     </button>

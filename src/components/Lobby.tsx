@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { t, type Locale } from '../lib/i18n';
 import { ensureProfile, generateRoomCode, supabase, updateProfile } from '../lib/supabase';
 import type { Profile, Room } from '../lib/types';
-import { ErrorBox, LanguageSwitcher, Logo, RoomSkeleton } from './ui';
+import { Logo, RoomSkeleton, SettingsMenu } from './ui';
 
 interface Props {
   locale: Locale;
@@ -196,19 +196,20 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
     await load();
   };
 
-  const saveName = async () => {
-    if (!profile || !name.trim()) return;
-    await updateProfile(profile.id, { display_name: name.trim() });
-    setProfile({ ...profile, display_name: name.trim() });
+  const saveName = async (next: string) => {
+    setName(next);
+    if (!profile) return;
+    await updateProfile(profile.id, { display_name: next });
+    setProfile({ ...profile, display_name: next });
   };
 
   return (
     <div className="min-h-screen bg-base px-4 pb-16">
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 py-6">
         <Logo locale={locale} onHome={onHome} />
-        <div className="flex items-center gap-3">
-          <LanguageSwitcher locale={locale} onChange={onLocale} />
-          <button type="button" className="btn-small" onClick={openCreate}>
+        <div className="flex items-center gap-2">
+          <SettingsMenu locale={locale} onLocale={onLocale} displayName={name} onSaveName={(next) => void saveName(next)} />
+          <button type="button" className="btn-small whitespace-nowrap" onClick={openCreate}>
             <Plus size={16} aria-hidden />
             {t(locale, 'createRoom')}
           </button>
@@ -250,11 +251,20 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
               </label>
             </div>
 
+            {error && !loading && (
+              <div role="alert" className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
+                <p className="body-6 text-muted">{error}</p>
+                <button type="button" className="btn-small" onClick={() => void load()}>
+                  {t(locale, 'retry')}
+                </button>
+              </div>
+            )}
             <div className="mt-6">
               {loading ? (
-                <RoomSkeleton />
-              ) : error ? (
-                <ErrorBox message={error} onRetry={() => void load()} locale={locale} />
+                <>
+                  <p className="caption-1 mb-3 text-muted" role="status">{t(locale, 'preparingSession')}</p>
+                  <RoomSkeleton />
+                </>
               ) : visible.length === 0 ? (
                 <div className="card p-8 text-center">
                   <p className="body-3 text-muted">{query ? t(locale, 'noResults') : t(locale, 'noRooms')}</p>
@@ -350,16 +360,6 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
               </button>
             </section>
 
-            <section className="card p-6" aria-label={t(locale, 'yourName')}>
-              <h2 className="heading-6">{t(locale, 'yourName')}</h2>
-              <p className="caption-2 mt-1 text-muted">{t(locale, 'nameHint')}</p>
-              <div className="mt-3 flex gap-2">
-                <input value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} className="field" />
-                <button type="button" className="btn-ghost shrink-0" onClick={() => void saveName()}>
-                  {t(locale, 'save')}
-                </button>
-              </div>
-            </section>
           </aside>
         </div>
       </main>
@@ -394,7 +394,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
                   type="checkbox"
                   checked={form.isPublic}
                   onChange={(e) => setForm({ ...form, isPublic: e.target.checked })}
-                  className="h-6 w-6 accent-[#f2a93b]"
+                  className="h-6 w-6 accent-[#2296ff]"
                 />
               </label>
               <label className="block">

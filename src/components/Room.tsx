@@ -24,7 +24,7 @@ import {
   type PlaybackAnchor,
 } from '../lib/sync';
 import type { Message, Profile, Room as RoomRow, RoomMember } from '../lib/types';
-import { ErrorBox, LanguageSwitcher, Logo } from './ui';
+import { ErrorBox, Logo, SettingsMenu } from './ui';
 
 interface Props {
   code: string;
@@ -491,7 +491,15 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
           <span className="chip">
             {onlineCount} {t(locale, 'online')}
           </span>
-          <LanguageSwitcher locale={locale} onChange={onLocale} />
+          <SettingsMenu
+            locale={locale}
+            onLocale={onLocale}
+            autoTranslate={autoTranslate}
+            onAutoTranslate={(value) => {
+              setAutoTranslate(value);
+              localStorage.setItem('cinesahra.autoTranslate', value ? '1' : '0');
+            }}
+          />
           <button type="button" className="btn-ghost px-4 py-2 button-sm" onClick={() => void copyInvite()}>
             {copied ? <Check size={16} aria-hidden /> : <LinkSimple size={16} aria-hidden />}
             {copied ? t(locale, 'copied') : t(locale, 'copyInvite')}
@@ -651,7 +659,7 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
                     setAutoTranslate(e.target.checked);
                     localStorage.setItem('cinesahra.autoTranslate', e.target.checked ? '1' : '0');
                   }}
-                  className="h-5 w-5 accent-[#f2a93b]"
+                  className="h-5 w-5 accent-[#2296ff]"
                   aria-label={t(locale, 'autoTranslateHint')}
                 />
               </label>

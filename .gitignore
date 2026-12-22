@@ -7,4 +7,6 @@ dist/
 !.env.example
 public/icon-192.png
 public/icon-512.png
-public/og.png
+public/logo.webp
+public/hero.webp
+public/og.jpg

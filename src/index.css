@@ -9,17 +9,17 @@
  */
 @theme {
   --font-sans: "Manrope", "Cairo", system-ui, sans-serif;
-  --color-base: #000000;
-  --color-surface: #181818;
-  --color-surface-2: #1f1f1f;
-  --color-surface-3: #272727;
-  --color-surface-4: #313131;
-  --color-accent: #f2a93b;
-  --color-accent-strong: #ffb84d;
-  --color-accent-ink: #1a1206;
+  --color-base: #030b14;
+  --color-surface: #0a1a2b;
+  --color-surface-2: #0f2438;
+  --color-surface-3: #16304d;
+  --color-surface-4: #1e3f63;
+  --color-accent: #2296ff;
+  --color-accent-strong: #4db2ff;
+  --color-accent-ink: #ffffff;
   --color-ink: #ffffff;
-  --color-muted: #9b9b9b;
-  --color-line: #313131;
+  --color-muted: #9fb8cc;
+  --color-line: #1e3a56;
   --color-danger: #ff6b5e;
   --color-ok: #4ade80;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
@@ -71,13 +71,13 @@ body:lang(ar) {
 
 /* Hero heading gradient, the one gradient the system allows, on text only. */
 .hero-gradient {
-  background: linear-gradient(to right, #ffffff, #9b9b9b);
+  background: linear-gradient(to right, #ffffff, #7fc4ff);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 [dir="rtl"] .hero-gradient {
-  background: linear-gradient(to left, #ffffff, #9b9b9b);
+  background: linear-gradient(to left, #ffffff, #7fc4ff);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -192,3 +192,11 @@ input[type="range"].seek:disabled::-webkit-slider-thumb { background: var(--colo
     animation-duration: 200ms !important;
   }
 }
+
+/* Hero image slow zoom, transform only. */
+.kenburns { animation: kenburns 24s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate; }
+@keyframes kenburns {
+  from { transform: scale(1) translateY(0); }
+  to { transform: scale(1.12) translateY(-1.5%); }
+}
+@media (prefers-reduced-motion: reduce) { .kenburns { animation: none; } }

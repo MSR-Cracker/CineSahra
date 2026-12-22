@@ -4,7 +4,11 @@
   Cache-Control: public, max-age=604800
 /icon-512.png
   Cache-Control: public, max-age=604800
-/og.png
+/logo.webp
+  Cache-Control: public, max-age=604800
+/hero.webp
+  Cache-Control: public, max-age=604800
+/og.jpg
   Cache-Control: public, max-age=604800
 /*
   X-Content-Type-Options: nosniff

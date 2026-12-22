@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { t, type DictKey, type Locale } from '../lib/i18n';
 import Canvas3D from './Canvas3D';
-import { LanguageSwitcher, Logo, Reveal, TaglineReveal } from './ui';
+import { Logo, Reveal, SettingsMenu, TaglineReveal } from './ui';
 
 interface Props {
   locale: Locale;
@@ -53,23 +53,24 @@ export default function Landing({ locale, onLocale, onEnter }: Props) {
         {t(locale, 'skipToContent')}
       </a>
 
-      <header className="fixed inset-x-0 top-4 z-40 flex justify-center px-4">
+      <header className="fixed inset-x-0 top-3 z-40 px-3 sm:top-4 sm:px-4">
         <nav
           aria-label="CineSahra"
-          className="flex items-center gap-2 sm:gap-4 rounded-full border border-line bg-surface/80 px-4 py-2 backdrop-blur-md"
+          className="mx-auto flex w-full max-w-5xl items-center gap-2 rounded-full border border-line bg-surface/85 py-2 pe-2 ps-3 backdrop-blur-md sm:gap-3 sm:ps-4"
         >
           <Logo locale={locale} />
-          <a href="#features" className="hidden md:inline caption-1 text-muted transition duration-300 hover:text-ink">
+          <span className="flex-1" />
+          <a href="#features" className="hidden lg:inline caption-1 text-muted transition duration-300 hover:text-ink">
             {t(locale, 'navFeatures')}
           </a>
-          <a href="#how" className="hidden md:inline caption-1 text-muted transition duration-300 hover:text-ink">
+          <a href="#how" className="hidden lg:inline caption-1 text-muted transition duration-300 hover:text-ink">
             {t(locale, 'navHow')}
           </a>
-          <a href="#faq" className="hidden md:inline caption-1 text-muted transition duration-300 hover:text-ink">
+          <a href="#faq" className="hidden lg:inline caption-1 text-muted transition duration-300 hover:text-ink">
             {t(locale, 'navFaq')}
           </a>
-          <LanguageSwitcher locale={locale} onChange={onLocale} />
-          <button type="button" onClick={onEnter} className="btn-small">
+          <SettingsMenu locale={locale} onLocale={onLocale} />
+          <button type="button" onClick={onEnter} className="btn-small shrink-0 whitespace-nowrap">
             {t(locale, 'navEnter')}
           </button>
         </nav>
@@ -77,61 +78,105 @@ export default function Landing({ locale, onLocale, onEnter }: Props) {
 
       <main id="main">
         {/* Hero */}
-        <section className="relative overflow-hidden px-4 pt-32 pb-16 sm:pt-40">
-          <Canvas3D className="absolute inset-0 h-full w-full" />
-          <div className="relative mx-auto max-w-5xl text-center">
-            <span className="chip">
-              <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
-              {t(locale, 'heroBadge')}
-            </span>
-            <h1 className="heading-1 hero-gradient mx-auto mt-6 max-w-[680px]">
-              {t(locale, 'heroTitleA')}
-              <br />
-              {t(locale, 'heroTitleB')}
-              <br />
-              {t(locale, 'heroTitleC')}
-            </h1>
-            <p className="body-2 mx-auto mt-6 max-w-[680px] text-muted">{t(locale, 'heroSub')}</p>
-            <div className="mt-8 flex flex-col items-center gap-4">
-              <button type="button" onClick={onEnter} className="btn-primary">
-                <Play size={20} weight="fill" aria-hidden />
-                {t(locale, 'heroCta')}
-              </button>
-              <p className="caption-2 text-muted">{t(locale, 'heroProof')}</p>
+        <section className="relative overflow-hidden px-4 pt-28 pb-16 sm:pt-36">
+          <Canvas3D className="absolute inset-0 h-full w-full opacity-70" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1fr_1.15fr]">
+            <div className="text-start">
+              <span className="chip">
+                <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
+                {t(locale, 'heroBadge')}
+              </span>
+              <h1 className="heading-2 hero-gradient mt-6 max-w-[680px] leading-[1.25]">
+                {t(locale, 'heroTitleA')}
+                <br />
+                {t(locale, 'heroTitleB')}
+                <br />
+                {t(locale, 'heroTitleC')}
+              </h1>
+              <p className="body-2 mt-6 max-w-[560px] text-muted">{t(locale, 'heroSub')}</p>
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <button type="button" onClick={onEnter} className="btn-primary">
+                  <Play size={20} weight="fill" aria-hidden />
+                  {t(locale, 'heroCta')}
+                </button>
+                <div className="flex items-center gap-2">
+                  <span className="flex -space-x-2" dir="ltr" aria-hidden>
+                    {['S', 'O', 'R', 'L'].map((letter, i) => (
+                      <span
+                        key={letter}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-base caption-3 text-white ${
+                          ['bg-[#1d6fd1]', 'bg-[#0e7490]', 'bg-[#2563eb]', 'bg-[#0369a1]'][i]
+                        }`}
+                      >
+                        {letter}
+                      </span>
+                    ))}
+                  </span>
+                  <p className="caption-2 max-w-44 text-muted">{t(locale, 'heroProof')}</p>
+                </div>
+              </div>
             </div>
 
-            {/* Room preview mock, built from the design tokens */}
-            <Reveal className="mx-auto mt-16 max-w-3xl text-start">
-              <div className="card overflow-hidden">
-                <div className="flex items-center justify-between border-b border-line px-6 py-4">
-                  <span className="title-3 inline-flex items-center gap-2">
-                    <FilmSlate size={20} className="text-accent" aria-hidden />
-                    {t(locale, 'heroMockRoom')}
+            {/* Live room preview with the real hero artwork */}
+            <Reveal className="text-start">
+              <div className="card overflow-hidden shadow-2xl shadow-black/50">
+                <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                  <span className="title-4 inline-flex min-w-0 items-center gap-2">
+                    <FilmSlate size={18} className="shrink-0 text-accent" aria-hidden />
+                    <span className="truncate">{t(locale, 'heroMockRoom')}</span>
                   </span>
-                  <span className="chip text-ok">
+                  <span className="chip shrink-0 text-ok">
                     <ArrowsClockwise size={14} aria-hidden />
                     {t(locale, 'heroMockSync')}
                   </span>
                 </div>
-                <div className="relative flex aspect-video items-center justify-center bg-surface-2">
-                  <Canvas3D className="absolute inset-0 h-full w-full opacity-70" />
-                  <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-ink">
+                <div className="relative aspect-video overflow-hidden bg-surface-2">
+                  <img
+                    src="/hero.webp"
+                    alt={t(locale, 'heroMockRoom')}
+                    className="kenburns h-full w-full object-cover"
+                    fetchPriority="high"
+                  />
+                  <div className="absolute inset-0 bg-black/25" aria-hidden />
+                  <button
+                    type="button"
+                    onClick={onEnter}
+                    aria-label={t(locale, 'heroCta')}
+                    className="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-accent-ink shadow-lg shadow-black/50 transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-accent-strong hover:scale-105 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
                     <Play size={28} weight="fill" aria-hidden />
-                  </span>
+                  </button>
+                  <div className="absolute inset-x-0 bottom-0 p-4" dir="ltr">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/25">
+                      <div className="h-full w-[42%] rounded-full bg-accent" />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between caption-4 text-white/90">
+                      <span>42:17</span>
+                      <span>1:41:03</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-3 px-6 py-4">
-                  <p className="body-6">
-                    <span className="body-4 text-accent">Sara · EN</span>{' '}
-                    <span className="text-ink">{t(locale, 'heroMockChat1')}</span>
-                  </p>
-                  <p className="body-6">
-                    <span className="body-4 text-accent">Omar · AR</span>{' '}
-                    <span className="text-ink">{t(locale, 'heroMockChat2')}</span>{' '}
-                    <span className="chip ms-2">
-                      <Translate size={12} aria-hidden />
-                      {t(locale, 'heroMockTranslated')}
-                    </span>
-                  </p>
+                <div className="space-y-3 px-4 py-4 sm:px-5">
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d6fd1] caption-3 text-white" aria-hidden>S</span>
+                    <p className="body-6 min-w-0">
+                      <span className="body-4 text-accent">Sara</span>{' '}
+                      <span className="chip ms-1 px-2 py-0">EN</span>{' '}
+                      <span className="text-ink">{t(locale, 'heroMockChat1')}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0e7490] caption-3 text-white" aria-hidden>O</span>
+                    <p className="body-6 min-w-0">
+                      <span className="body-4 text-accent">Omar</span>{' '}
+                      <span className="chip ms-1 px-2 py-0">AR</span>{' '}
+                      <span className="text-ink">{t(locale, 'heroMockChat2')}</span>{' '}
+                      <span className="chip ms-1">
+                        <Translate size={12} aria-hidden />
+                        {t(locale, 'heroMockTranslated')}
+                      </span>
+                    </p>
+                  </div>
                 </div>
               </div>
             </Reveal>
@@ -145,8 +190,8 @@ export default function Landing({ locale, onLocale, onEnter }: Props) {
               <h2 className="heading-2 mx-auto max-w-[680px] text-center">{t(locale, 'featuresTitle')}</h2>
             </Reveal>
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(({ icon: Icon, title, body }) => (
-                <Reveal key={title}>
+              {FEATURES.map(({ icon: Icon, title, body }, i) => (
+                <Reveal key={title} className={i === 0 ? 'sm:col-span-2 lg:col-span-1 lg:row-span-2' : ''}>
                   <article className="card h-full p-6 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:bg-surface-2">
                     <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-3 text-accent">
                       <Icon size={24} aria-hidden />

@@ -74,13 +74,13 @@ export default function Canvas3D({ className = '' }: { className?: string }) {
         ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.fillStyle =
           star.hue > 0.82
-            ? `rgba(242, 169, 59, ${alpha})`
+            ? `rgba(56, 189, 248, ${alpha})`
             : `rgba(255, 255, 255, ${alpha * 0.85})`;
         ctx.fill();
         if (depth > 0.72 && star.hue > 0.82) {
           ctx.beginPath();
           ctx.arc(px, py, radius * 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(242, 169, 59, ${alpha * 0.12})`;
+          ctx.fillStyle = `rgba(56, 189, 248, ${alpha * 0.12})`;
           ctx.fill();
         }
       }

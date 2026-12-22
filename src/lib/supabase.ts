@@ -13,16 +13,33 @@ export const supabase: SupabaseClient = createClient(url ?? 'https://placeholder
 
 let sessionPromise: Promise<User> | null = null;
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Retry transient network failures with backoff so a slow connection
+ *  never surfaces as a hard error on first load. */
+export async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts - 1) await sleep(600 * 2 ** attempt);
+    }
+  }
+  throw lastError;
+}
+
 /** Anonymous sign in, created lazily the first time the app needs data. */
 export function ensureSession(): Promise<User> {
   if (!sessionPromise) {
-    sessionPromise = (async () => {
+    sessionPromise = withRetry(async () => {
       const { data } = await supabase.auth.getSession();
       if (data.session?.user) return data.session.user;
       const { data: anon, error } = await supabase.auth.signInAnonymously();
-      if (error || !anon.user) throw error ?? new Error('anonymous sign in failed');
+      if (error || !anon.user) throw error ?? new Error('sign in failed');
       return anon.user;
-    })().catch((error) => {
+    }).catch((error) => {
       sessionPromise = null;
       throw error;
     });
@@ -38,16 +55,25 @@ export function savedDisplayName(): string {
 
 export async function ensureProfile(locale: Locale): Promise<Profile> {
   const user = await ensureSession();
-  const { data: existing } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
-  if (existing) return existing as Profile;
-  const name = savedDisplayName() || defaultGuestName(locale);
-  const { data, error } = await supabase
-    .from('profiles')
-    .insert({ id: user.id, display_name: name, locale })
-    .select('*')
-    .single();
-  if (error) throw error;
-  return data as Profile;
+  return withRetry(async () => {
+    const { data: existing, error: readError } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (existing) return existing as Profile;
+    const name = savedDisplayName() || defaultGuestName(locale);
+    // Upsert so a race with another tab creating the same profile
+    // resolves to the existing row instead of a duplicate key error.
+    const { data, error } = await supabase
+      .from('profiles')
+      .upsert({ id: user.id, display_name: name, locale }, { onConflict: 'id' })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as Profile;
+  });
 }
 
 export function defaultGuestName(locale: Locale): string {
