@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /room/
+Sitemap: https://cinesahra.pages.dev/sitemap.xml

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.DS_Store
+*.log
+.env*
+!.env.example
+public/icon-192.png
+public/icon-512.png
+public/og.png

@@ -1,0 +1,194 @@
+@import "tailwindcss";
+
+/*
+ * CineSahra design tokens, from the landing page design system:
+ * flat dark backgrounds only, one accent, Tailwind type scale,
+ * spacing table values, cubic-bezier(0.22, 1, 0.36, 1) motion.
+ * Typeface: Manrope. Cairo is the documented exception for Arabic script,
+ * which Manrope does not cover.
+ */
+@theme {
+  --font-sans: "Manrope", "Cairo", system-ui, sans-serif;
+  --color-base: #000000;
+  --color-surface: #181818;
+  --color-surface-2: #1f1f1f;
+  --color-surface-3: #272727;
+  --color-surface-4: #313131;
+  --color-accent: #f2a93b;
+  --color-accent-strong: #ffb84d;
+  --color-accent-ink: #1a1206;
+  --color-ink: #ffffff;
+  --color-muted: #9b9b9b;
+  --color-line: #313131;
+  --color-danger: #ff6b5e;
+  --color-ok: #4ade80;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-base);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+[dir="rtl"] body,
+body:lang(ar) {
+  font-family: "Cairo", "Manrope", system-ui, sans-serif;
+}
+
+/* Named text styles from the design system (B1). */
+@utility heading-1 { @apply text-5xl sm:text-6xl font-semibold; text-wrap: balance; }
+@utility heading-2 { @apply text-4xl sm:text-5xl font-semibold; text-wrap: balance; }
+@utility heading-3 { @apply text-3xl sm:text-4xl font-semibold; text-wrap: balance; }
+@utility heading-4 { @apply text-2xl sm:text-3xl font-semibold; text-wrap: balance; }
+@utility heading-5 { @apply text-2xl font-semibold; text-wrap: balance; }
+@utility heading-6 { @apply text-xl font-semibold; text-wrap: balance; }
+@utility title-1 { @apply text-xl font-medium; }
+@utility title-2 { @apply text-lg font-medium; }
+@utility title-3 { @apply text-base font-medium; }
+@utility title-4 { @apply text-sm font-medium; }
+@utility title-5 { @apply text-xs font-medium; }
+@utility body-1 { @apply text-base font-semibold; text-wrap: pretty; }
+@utility body-2 { @apply text-base font-medium; text-wrap: pretty; }
+@utility body-3 { @apply text-base font-normal; text-wrap: pretty; }
+@utility body-4 { @apply text-sm font-semibold; text-wrap: pretty; }
+@utility body-5 { @apply text-sm font-medium; text-wrap: pretty; }
+@utility body-6 { @apply text-sm font-normal; text-wrap: pretty; }
+@utility button-lg { @apply text-lg font-semibold; }
+@utility button-md { @apply text-base font-semibold; }
+@utility button-sm { @apply text-sm font-semibold; }
+@utility button-xsm { @apply text-xs font-semibold; }
+@utility caption-1 { @apply text-sm font-medium; }
+@utility caption-2 { @apply text-sm font-normal; }
+@utility caption-3 { @apply text-xs font-semibold; }
+@utility caption-4 { @apply text-xs font-medium; }
+@utility caption-5 { @apply text-xs font-normal; }
+
+/* Hero heading gradient, the one gradient the system allows, on text only. */
+.hero-gradient {
+  background: linear-gradient(to right, #ffffff, #9b9b9b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+[dir="rtl"] .hero-gradient {
+  background: linear-gradient(to left, #ffffff, #9b9b9b);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-accent-ink button-md
+    transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+    hover:bg-accent-strong hover:-translate-y-px active:scale-[0.98]
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-black
+    disabled:opacity-50 disabled:pointer-events-none;
+}
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-ink button-md
+    transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+    hover:bg-surface-3 hover:-translate-y-px active:scale-[0.98]
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-black
+    disabled:opacity-50 disabled:pointer-events-none;
+}
+.btn-small {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-2 text-accent-ink button-sm
+    transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+    hover:bg-accent-strong active:scale-[0.98]
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent
+    disabled:opacity-50 disabled:pointer-events-none;
+}
+.icon-btn {
+  @apply inline-flex items-center justify-center rounded-full border border-line bg-surface p-2 text-ink
+    transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+    hover:bg-surface-3 active:scale-[0.98]
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent
+    disabled:opacity-50 disabled:pointer-events-none;
+}
+.field {
+  @apply w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-ink body-3 placeholder:text-muted
+    transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+    focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent;
+}
+.card {
+  @apply rounded-3xl border border-line bg-surface;
+}
+.chip {
+  @apply inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 caption-4 text-muted;
+}
+
+/* Scroll reveal, transform and opacity only. */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Tagline reveal words. */
+.tagline-word {
+  opacity: 0.3;
+  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), color 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tagline-word.is-on {
+  opacity: 1;
+  color: var(--color-accent);
+}
+
+.skeleton {
+  @apply rounded-3xl border border-line bg-surface;
+  animation: skeleton-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.chat-scroll::-webkit-scrollbar { width: 6px; }
+.chat-scroll::-webkit-scrollbar-thumb { background: var(--color-surface-4); border-radius: 999px; }
+
+input[type="range"].seek {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-surface-4);
+  outline: none;
+}
+input[type="range"].seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  cursor: pointer;
+}
+input[type="range"].seek::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-accent);
+  cursor: pointer;
+}
+input[type="range"].seek:disabled::-webkit-slider-thumb { background: var(--color-muted); cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .tagline-word { opacity: 1; transition: none; }
+  .skeleton { animation: none; }
+  *, *::before, *::after {
+    transition-duration: 200ms !important;
+    animation-duration: 200ms !important;
+  }
+}
