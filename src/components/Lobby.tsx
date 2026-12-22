@@ -1,7 +1,7 @@
 import { LockKey, MagnifyingGlass, PencilSimple, Play, Plus, Trash, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 import { t, type Locale } from '../lib/i18n';
-import { ensureProfile, generateRoomCode, supabase, updateProfile } from '../lib/supabase';
+import { ensureProfile, generateRoomCode, ROOM_COLUMNS, supabase, updateProfile } from '../lib/supabase';
 import type { Profile, Room } from '../lib/types';
 import { Logo, RoomSkeleton, SettingsMenu } from './ui';
 
@@ -60,7 +60,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
       setName(me.display_name);
       const { data, error: roomsError } = await supabase
         .from('rooms')
-        .select('*')
+        .select(ROOM_COLUMNS)
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false })
         .limit(60);
@@ -175,7 +175,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
               is_public: form.isPublic,
               pin_hash: form.pin.trim() || null,
             })
-            .select('*')
+            .select(ROOM_COLUMNS)
             .single();
           if (!insertError && data) created = data as Room;
           else if (insertError && !insertError.message.toLowerCase().includes('duplicate')) throw insertError;
@@ -246,7 +246,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t(locale, 'searchRooms')}
-                  className="field ps-11"
+                  className="field" style={{ paddingInlineStart: '2.75rem' }}
                 />
               </label>
             </div>

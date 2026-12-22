@@ -11,6 +11,8 @@ export const supabase: SupabaseClient = createClient(url ?? 'https://placeholder
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 });
 
+export const ROOM_COLUMNS = 'id, code, owner_id, title, description, video_url, poster_url, is_public, has_pin, playback_state, position_seconds, playback_rate, state_changed_at, expires_at, created_at, updated_at';
+
 let sessionPromise: Promise<User> | null = null;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

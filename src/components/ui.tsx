@@ -124,7 +124,7 @@ export function SettingsMenu({ locale, onLocale, displayName, onSaveName, autoTr
         <div
           role="menu"
           aria-label={t(locale, 'settings')}
-          className="absolute end-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-3xl border border-line bg-surface p-4 shadow-2xl shadow-black/60"
+          className="fixed left-1/2 top-20 z-50 w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 rounded-3xl border border-line bg-surface p-4 shadow-2xl shadow-black/60"
         >
           <p className="caption-3 inline-flex items-center gap-2 text-muted">
             <Globe size={16} aria-hidden />

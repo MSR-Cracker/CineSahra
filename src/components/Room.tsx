@@ -14,7 +14,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t, type Locale } from '../lib/i18n';
 import { attachMediaEngine, type MediaEngineHandle } from '../lib/player/engine';
-import { ensureProfile, supabase } from '../lib/supabase';
+import { ensureProfile, ROOM_COLUMNS, supabase } from '../lib/supabase';
 import {
   driftAction,
   estimateOffset,
@@ -162,7 +162,7 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
         setNeedsPin(false);
         const { data: roomData, error: roomError } = await supabase
           .from('rooms')
-          .select('*')
+          .select(ROOM_COLUMNS)
           .eq('id', roomId as string)
           .single();
         if (roomError) throw roomError;
