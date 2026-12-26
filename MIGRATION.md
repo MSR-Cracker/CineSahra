@@ -49,10 +49,12 @@ temporarily as a backup deployment of the same build.
   server-side with the Admin SDK, rate-limits to 5 attempts / 10 minutes
   per user+room, and only then writes membership. RTDB rules refuse
   direct self-join into a PIN room, so the function is the only way in.
-- The function needs the `FIREBASE_SERVICE_ACCOUNT` Pages secret
-  (service-account JSON for `cinesahra-app`). Until 0Dex creates that key
-  in the Firebase console and stores it as a Pages secret, PIN joins
-  return `pin_not_configured`; PIN-less rooms work fully through rules.
+- The function uses the `FIREBASE_SERVICE_ACCOUNT` Pages secret
+  (service-account JSON for `cinesahra-app`), added by 0Dex on
+  2026-12-26 and verified live end-to-end (wrong PIN rejected, correct
+  PIN joins). PIN hashes must stay at 100k PBKDF2 iterations: Workers
+  refuses more, and any pre-fix 210k hash is unverifiable — its owner
+  must reset that room's PIN.
 - Rules enforce: membership-gated room/chat/translation access, owner-or-
   admin-only playback control, sender-only message creation with server
   timestamps, no self role escalation, field validation and length caps,
@@ -67,7 +69,8 @@ temporarily as a backup deployment of the same build.
 
 ## Known limits
 
-- PIN join pending the service-account secret (above).
+- Rooms created with a PIN before the 100k-iteration fix need their PIN
+  reset by the owner before anyone can join with it.
 - Expired rooms become inaccessible by rules but are not auto-deleted
   (no scheduled cleanup on Spark); owner can still delete them.
 - Lobby presence counts read the presence node per listed room.
