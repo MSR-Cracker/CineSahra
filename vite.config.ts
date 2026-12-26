@@ -4,10 +4,13 @@ import { Readable } from 'node:stream';
 import { defineConfig, type Plugin } from 'vite';
 import { handleStreamProxyRequest } from './src/lib/player/proxyCore';
 import { handleTranslateRequest } from './src/lib/translateCore';
+import { handleJoinRoomRequest } from './src/lib/joinCore';
 
 /**
  * Dev server mounting of the same handlers Cloudflare Pages Functions run in
- * production, so /api/stream and /api/translate behave identically locally.
+ * production, so /api/stream, /api/translate and /api/join-room behave
+ * identically locally. PIN joins need FIREBASE_SERVICE_ACCOUNT in the
+ * dev server environment, exactly like the Pages secret in production.
  */
 function apiPlugin(): Plugin {
   return {
@@ -18,7 +21,8 @@ function apiPlugin(): Plugin {
         const url = req.url ?? '';
         const isStream = url.startsWith('/api/stream');
         const isTranslate = url.startsWith('/api/translate');
-        if (!isStream && !isTranslate) return next();
+        const isJoin = url.startsWith('/api/join-room');
+        if (!isStream && !isTranslate && !isJoin) return next();
         try {
           const headers = new Headers();
           for (const [key, value] of Object.entries(req.headers)) {
@@ -35,7 +39,9 @@ function apiPlugin(): Plugin {
           const webRequest = new Request(`http://localhost:5000${url}`, { method, headers, body });
           const webResponse = isStream
             ? await handleStreamProxyRequest(webRequest)
-            : await handleTranslateRequest(webRequest);
+            : isJoin
+              ? await handleJoinRoomRequest(webRequest, process.env)
+              : await handleTranslateRequest(webRequest);
           res.statusCode = webResponse.status;
           webResponse.headers.forEach((value, key) => {
             if (key.toLowerCase() === 'content-length' && webResponse.body) return;
@@ -70,7 +76,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          supabase: ['@supabase/supabase-js'],
+          firebase: ['firebase/app', 'firebase/auth', 'firebase/database'],
           hls: ['hls.js'],
         },
       },

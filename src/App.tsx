@@ -3,7 +3,7 @@ import Landing from './components/Landing';
 const Lobby = lazy(() => import('./components/Lobby'));
 const Room = lazy(() => import('./components/Room'));
 import { detectLocale, localeDir, t, type Locale } from './lib/i18n';
-import { updateProfile, ensureSession } from './lib/supabase';
+import { updateProfile, ensureSession } from './lib/backend';
 
 type Route = { name: 'landing' } | { name: 'app' } | { name: 'room'; code: string } | { name: 'notfound' };
 
@@ -41,7 +41,7 @@ export default function App() {
     (next: Locale) => {
       setLocale(next);
       void ensureSession()
-        .then((user) => updateProfile(user.id, { locale: next }))
+        .then((user) => updateProfile(user.uid, { locale: next }))
         .catch(() => undefined);
     },
     [],

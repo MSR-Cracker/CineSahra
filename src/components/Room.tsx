@@ -14,15 +14,24 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t, type Locale } from '../lib/i18n';
 import { attachMediaEngine, type MediaEngineHandle } from '../lib/player/engine';
-import { ensureProfile, ROOM_COLUMNS, supabase } from '../lib/supabase';
 import {
-  driftAction,
-  estimateOffset,
-  serverNowMs,
-  targetPosition,
-  type ClockSample,
-  type PlaybackAnchor,
-} from '../lib/sync';
+  deleteMessage as deleteMessageBackend,
+  ensureProfile,
+  getTranslation,
+  joinRoom,
+  JoinError,
+  leaveRoom,
+  saveTranslation,
+  sendMessage as sendMessageBackend,
+  setupPresence,
+  subscribeMembers,
+  subscribeMessages,
+  subscribeProfile,
+  subscribeRoom,
+  subscribeServerOffset,
+  writePlayback as writePlaybackBackend,
+} from '../lib/backend';
+import { driftAction, serverNowMs, targetPosition, type PlaybackAnchor } from '../lib/sync';
 import type { Message, Profile, Room as RoomRow, RoomMember } from '../lib/types';
 import { ErrorBox, Logo, SettingsMenu } from './ui';
 
@@ -91,17 +100,13 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
   const canControl = myRole === 'owner' || myRole === 'admin';
 
   const calibrateClock = useCallback(async () => {
-    const samples: ClockSample[] = [];
-    for (let i = 0; i < 5; i++) {
-      const sentAtMs = Date.now();
-      const { data, error: rpcError } = await supabase.rpc('server_now');
-      const receivedAtMs = Date.now();
-      if (!rpcError && data) {
-        samples.push({ sentAtMs, serverMs: new Date(data as string).getTime(), receivedAtMs });
-      }
-    }
-    if (samples.length > 0) offsetRef.current = estimateOffset(samples);
+    // Offset is kept live by the .info/serverTimeOffset subscription below;
+    // this stays as a no-op hook for visibility resync callers.
   }, []);
+
+  useEffect(() => subscribeServerOffset((offset) => {
+    offsetRef.current = offset;
+  }), []);
 
   const applySync = useCallback((forceSeek = false) => {
     const video = videoRef.current;
@@ -146,35 +151,28 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
       try {
         const profile = await ensureProfile(locale);
         setMe(profile);
-        const { data: roomId, error: joinError } = await supabase.rpc('join_room', {
-          p_code: code.toUpperCase(),
-          p_pin: pinValue?.trim() ? pinValue.trim() : null,
-        });
-        if (joinError) {
-          if (joinError.message.includes('invalid pin')) {
+        try {
+          await joinRoom(code, pinValue);
+        } catch (joinError) {
+          if (joinError instanceof JoinError && (joinError.kind === 'needs_pin' || joinError.kind === 'invalid_pin')) {
             setNeedsPin(true);
             setPinError(pinValue ? t(locale, 'wrongPin') : null);
-          } else {
+          } else if (joinError instanceof JoinError && joinError.kind === 'not_found') {
             setError(t(locale, 'roomNotFound'));
+          } else {
+            setError(t(locale, 'errorGeneric'));
           }
           return;
         }
         setNeedsPin(false);
-        const { data: roomData, error: roomError } = await supabase
-          .from('rooms')
-          .select(ROOM_COLUMNS)
-          .eq('id', roomId as string)
-          .single();
-        if (roomError) throw roomError;
-        setRoom(roomData as RoomRow);
-        await calibrateClock();
+        // Room metadata arrives through the subscribeRoom effect below.
       } catch {
         setError(t(locale, 'errorGeneric'));
       } finally {
         setLoading(false);
       }
     },
-    [code, locale, calibrateClock],
+    [code, locale],
   );
 
   useEffect(() => {
@@ -184,86 +182,45 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  // Members, messages, realtime subscriptions.
+  // Room metadata + playback subscription (starts once we have a profile,
+  // which loadRoom sets after a successful join).
+  useEffect(() => {
+    if (!me) return;
+    return subscribeRoom(code, (next) => {
+      if (!next) return;
+      setRoom(next);
+      roomRef.current = next;
+      applySync();
+    });
+  }, [code, me?.id, applySync]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Members, messages, presence subscriptions.
   useEffect(() => {
     if (!room || !me) return;
-    let cancelled = false;
-
-    const loadMembers = async () => {
-      const { data } = await supabase.from('room_members').select('*').eq('room_id', room.id);
-      if (cancelled || !data) return;
-      setMembers(data as RoomMember[]);
-      const ids = (data as RoomMember[]).map((m) => m.user_id);
-      const { data: profs } = await supabase.from('profiles').select('*').in('id', ids);
-      if (!cancelled && profs) {
-        setProfiles((prev) => {
-          const next = { ...prev };
-          for (const p of profs as Profile[]) next[p.id] = p;
-          return next;
-        });
-      }
-    };
-    const loadMessages = async () => {
-      const { data } = await supabase
-        .from('messages')
-        .select('*')
-        .eq('room_id', room.id)
-        .order('created_at', { ascending: true })
-        .limit(200);
-      if (!cancelled && data) setMessages(data as Message[]);
-    };
-    void loadMembers();
-    void loadMessages();
-
-    const channel = supabase
-      .channel(`room:${room.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` },
-        (payload) => {
-          setRoom(payload.new as RoomRow);
-          roomRef.current = payload.new as RoomRow;
-          applySync();
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${room.id}` },
-        () => void loadMembers(),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'messages', filter: `room_id=eq.${room.id}` },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            setMessages((prev) =>
-              prev.some((m) => m.id === (payload.new as Message).id) ? prev : [...prev, payload.new as Message],
-            );
-          } else if (payload.eventType === 'UPDATE') {
-            setMessages((prev) => prev.map((m) => (m.id === (payload.new as Message).id ? (payload.new as Message) : m)));
-          } else if (payload.eventType === 'DELETE') {
-            setMessages((prev) => prev.filter((m) => m.id !== (payload.old as Message).id));
-          }
-        },
-      )
-      .subscribe();
-
+    const unsubMembers = subscribeMembers(code, setMembers);
+    const unsubMessages = subscribeMessages(code, setMessages);
+    const stopPresence = setupPresence(code, me.id);
     const clock = window.setInterval(() => setNowMs(Date.now()), 30000);
-    const heartbeat = window.setInterval(() => {
-      void supabase
-        .from('room_members')
-        .update({ last_seen_at: new Date().toISOString() })
-        .eq('room_id', room.id)
-        .eq('user_id', me.id);
-    }, 20000);
-
     return () => {
-      cancelled = true;
+      unsubMembers();
+      unsubMessages();
+      stopPresence();
       window.clearInterval(clock);
-      window.clearInterval(heartbeat);
-      void supabase.removeChannel(channel);
     };
-  }, [room?.id, me?.id, applySync]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room?.id, me?.id, code]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Profiles for members (names update live).
+  useEffect(() => {
+    const unsubs = members.map((member) =>
+      subscribeProfile(member.user_id, (profile) => {
+        if (!profile) return;
+        setProfiles((prev) =>
+          prev[profile.id]?.display_name === profile.display_name ? prev : { ...prev, [profile.id]: profile },
+        );
+      }),
+    );
+    return () => unsubs.forEach((unsub) => unsub());
+  }, [members.map((m) => m.user_id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Player engine lifecycle.
   useEffect(() => {
@@ -306,7 +263,7 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length]);
 
-  // Automatic translation into the viewer's locale, cached in Supabase.
+  // Automatic translation into the viewer's locale, cached in Firebase.
   useEffect(() => {
     if (!autoTranslate || !room) return;
     const pending = messages.filter(
@@ -319,13 +276,13 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
     if (pending.length === 0) return;
     let cancelled = false;
     void (async () => {
-      const { data: cached } = await supabase
-        .from('message_translations')
-        .select('*')
-        .eq('target_locale', locale)
-        .in('message_id', pending.map((m) => m.id));
       const cachedMap: Record<string, string> = {};
-      for (const row of cached ?? []) cachedMap[row.message_id] = row.body;
+      await Promise.all(
+        pending.map(async (message) => {
+          const cached = await getTranslation(code, message.id, locale).catch(() => null);
+          if (cached) cachedMap[message.id] = cached;
+        }),
+      );
       if (!cancelled && Object.keys(cachedMap).length > 0) {
         setTranslations((prev) => ({ ...prev, ...cachedMap }));
       }
@@ -342,10 +299,7 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
           const data = (await res.json()) as { translated: string };
           if (cancelled) return;
           setTranslations((prev) => ({ ...prev, [message.id]: data.translated }));
-          await supabase
-            .from('message_translations')
-            .insert({ message_id: message.id, target_locale: locale, body: data.translated })
-            .then(() => undefined);
+          await saveTranslation(code, message.id, locale, data.translated).catch(() => undefined);
         } catch {
           if (!cancelled) setTranslations((prev) => ({ ...prev, [message.id]: message.body }));
         } finally {
@@ -360,11 +314,22 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
 
   const writePlayback = async (patch: Partial<RoomRow>) => {
     if (!room || !canControl) return;
+    const next = {
+      state: patch.playback_state ?? room.playback_state,
+      position: patch.position_seconds ?? room.position_seconds,
+      rate: patch.playback_rate ?? room.playback_rate,
+    };
     // eslint-disable-next-line react-hooks/purity -- event handler, not render
-    const optimistic = { ...room, ...patch, state_changed_at: new Date(Date.now() + offsetRef.current).toISOString() };
+    const optimistic = {
+      ...room,
+      playback_state: next.state,
+      position_seconds: next.position,
+      playback_rate: next.rate,
+      state_changed_at: new Date(Date.now() + offsetRef.current).toISOString(),
+    };
     setRoom(optimistic);
     roomRef.current = optimistic;
-    await supabase.from('rooms').update(patch).eq('id', room.id);
+    await writePlaybackBackend(code, next).catch(() => undefined);
   };
 
   const togglePlay = () => {
@@ -396,17 +361,11 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
     setDraft('');
     const reply = replyTo;
     setReplyTo(null);
-    await supabase.from('messages').insert({
-      room_id: room.id,
-      sender_id: me.id,
-      body: body.slice(0, 1000),
-      source_locale: locale,
-      reply_to: reply?.id ?? null,
-    });
+    await sendMessageBackend(code, me.id, body, locale, reply?.id ?? null).catch(() => undefined);
   };
 
   const deleteMessage = async (message: Message) => {
-    await supabase.from('messages').update({ deleted_at: new Date().toISOString(), body: '' }).eq('id', message.id);
+    await deleteMessageBackend(code, message.id).catch(() => undefined);
   };
 
   const copyInvite = async () => {
@@ -416,8 +375,8 @@ export default function Room({ code, locale, onLocale, onHome, onLeave }: Props)
   };
 
   const leave = async () => {
-    if (room && me && myRole !== 'owner') {
-      await supabase.from('room_members').delete().eq('room_id', room.id).eq('user_id', me.id);
+    if (room && me) {
+      await leaveRoom(code, me.id, myRole === 'owner').catch(() => undefined);
     }
     onLeave();
   };

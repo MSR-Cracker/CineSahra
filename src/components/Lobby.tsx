@@ -1,7 +1,16 @@
 import { LockKey, MagnifyingGlass, PencilSimple, Play, Plus, Trash, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 import { t, type Locale } from '../lib/i18n';
-import { ensureProfile, generateRoomCode, ROOM_COLUMNS, supabase, updateProfile } from '../lib/supabase';
+import {
+  createRoom,
+  deleteRoom as deleteRoomBackend,
+  ensureProfile,
+  joinRoom,
+  JoinError,
+  listRooms,
+  updateProfile,
+  updateRoom,
+} from '../lib/backend';
 import type { Profile, Room } from '../lib/types';
 import { Logo, RoomSkeleton, SettingsMenu } from './ui';
 
@@ -58,24 +67,9 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
       const me = await ensureProfile(locale);
       setProfile(me);
       setName(me.display_name);
-      const { data, error: roomsError } = await supabase
-        .from('rooms')
-        .select(ROOM_COLUMNS)
-        .gt('expires_at', new Date().toISOString())
-        .order('created_at', { ascending: false })
-        .limit(60);
-      if (roomsError) throw roomsError;
-      const list = (data ?? []) as Room[];
+      const { rooms: list, onlineCounts } = await listRooms(me.id);
       setRooms(list);
-      if (list.length > 0) {
-        const { data: members } = await supabase
-          .from('room_members')
-          .select('room_id')
-          .in('room_id', list.map((r) => r.id));
-        const counts: Record<string, number> = {};
-        for (const m of members ?? []) counts[m.room_id] = (counts[m.room_id] ?? 0) + 1;
-        setMemberCounts(counts);
-      }
+      setMemberCounts(onlineCounts);
     } catch {
       setError(t(locale, 'errorAuth'));
     } finally {
@@ -86,7 +80,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
   }, []);
 
   useEffect(() => {
-    // Initial data fetch from Supabase; setState happens after the await.
+    // Initial data fetch from Firebase; setState happens after the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -102,17 +96,19 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
     setJoinError(null);
     try {
       await ensureProfile(locale);
-      const { error: rpcError } = await supabase.rpc('join_room', {
-        p_code: code.trim().toUpperCase(),
-        p_pin: pin?.trim() ? pin.trim() : null,
-      });
-      if (rpcError) {
-        setJoinError(rpcError.message.includes('invalid pin') ? t(locale, 'wrongPin') : t(locale, 'roomNotFound'));
-        return;
-      }
+      await joinRoom(code, pin);
       onOpenRoom(code.trim().toUpperCase());
-    } catch {
-      setJoinError(t(locale, 'errorGeneric'));
+    } catch (error) {
+      if (error instanceof JoinError) {
+        if (error.kind === 'needs_pin') {
+          setJoinCode(code.trim().toUpperCase());
+          setJoinError(t(locale, 'pinPromptBody'));
+        } else if (error.kind === 'invalid_pin') setJoinError(t(locale, 'wrongPin'));
+        else if (error.kind === 'not_found') setJoinError(t(locale, 'roomNotFound'));
+        else setJoinError(t(locale, 'errorGeneric'));
+      } else {
+        setJoinError(t(locale, 'errorGeneric'));
+      }
     } finally {
       setJoining(false);
     }
@@ -147,40 +143,20 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
     setFormError(null);
     try {
       const me = profile ?? (await ensureProfile(locale));
+      const formData = {
+        title: form.title,
+        videoUrl: form.videoUrl,
+        posterUrl: form.posterUrl,
+        description: form.description,
+        isPublic: form.isPublic,
+        pin: form.pin,
+      };
       if (editing) {
-        const patch: Record<string, unknown> = {
-          title: form.title.trim(),
-          video_url: form.videoUrl.trim(),
-          poster_url: form.posterUrl.trim() || null,
-          description: form.description.trim(),
-          is_public: form.isPublic,
-        };
-        if (form.pin.trim()) patch.pin_hash = form.pin.trim();
-        const { error: updateError } = await supabase.from('rooms').update(patch).eq('id', editing.id);
-        if (updateError) throw updateError;
+        await updateRoom(editing.code, formData);
         setShowForm(false);
         await load();
       } else {
-        let created: Room | null = null;
-        for (let attempt = 0; attempt < 5 && !created; attempt++) {
-          const { data, error: insertError } = await supabase
-            .from('rooms')
-            .insert({
-              code: generateRoomCode(),
-              owner_id: me.id,
-              title: form.title.trim(),
-              video_url: form.videoUrl.trim(),
-              poster_url: form.posterUrl.trim() || null,
-              description: form.description.trim(),
-              is_public: form.isPublic,
-              pin_hash: form.pin.trim() || null,
-            })
-            .select(ROOM_COLUMNS)
-            .single();
-          if (!insertError && data) created = data as Room;
-          else if (insertError && !insertError.message.toLowerCase().includes('duplicate')) throw insertError;
-        }
-        if (!created) throw new Error('code collision');
+        const created = await createRoom(me.id, formData);
         onOpenRoom(created.code);
       }
     } catch {
@@ -192,7 +168,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
 
   const deleteRoom = async (room: Room) => {
     if (!window.confirm(t(locale, 'deleteConfirm'))) return;
-    await supabase.from('rooms').delete().eq('id', room.id);
+    await deleteRoomBackend(room.code);
     await load();
   };
 
@@ -295,6 +271,7 @@ export default function Lobby({ locale, onLocale, onHome, onOpenRoom }: Props) {
                         <p className="caption-2 mt-3 inline-flex items-center gap-2 text-muted">
                           <UsersThree size={16} aria-hidden />
                           {memberCounts[room.id] ?? 0} {t(locale, 'membersCount')} · {room.code}
+                          {room.has_pin && <LockKey size={14} aria-label={t(locale, 'fieldPin')} />}
                         </p>
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button type="button" className="btn-small" disabled={joining} onClick={() => void join(room.code)}>

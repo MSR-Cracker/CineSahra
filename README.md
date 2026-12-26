@@ -7,12 +7,12 @@ Live: https://cinesahra.pages.dev
 
 ## المميزات / Features
 
-- غرف عامة وخاصة محمية برقم سري يتحقق منه السيرفر بقيمة مشفرة (bcrypt)، وتنتهي بعد 3 أيام.
-- مزامنة دقيقة: معايرة فرق ساعة السيرفر عبر `server_now` RPC بعدة عينات ووسيط، وتصحيح انحراف تدريجي بتعديل السرعة مؤقتًا للفروق الصغيرة وseek للفروق الأكبر من 1.5 ثانية.
-- ترجمة شات تلقائية: كل رسالة تُترجم للغة واجهة كل مشاهد (عربي/إنجليزي/إندونيسي في نفس الغرفة)، مع كاش مشترك في `message_translations` وإمكانية إظهار الأصل.
+- غرف عامة وخاصة محمية برقم سري يتحقق منه السيرفر (PBKDF2) عبر Cloudflare Pages Function، وتنتهي بعد 3 أيام.
+- مزامنة دقيقة: معايرة فرق ساعة السيرفر عبر `.info/serverTimeOffset` في Firebase، وتصحيح انحراف تدريجي بتعديل السرعة مؤقتًا للفروق الصغيرة وseek للفروق الأكبر من 1.5 ثانية.
+- ترجمة شات تلقائية: كل رسالة تُترجم للغة واجهة كل مشاهد (عربي/إنجليزي/إندونيسي في نفس الغرفة)، مع كاش مشترك في قاعدة البيانات وإمكانية إظهار الأصل.
 - واجهة بثماني لغات: ar, en, id, es, fr, de, pt, tr، الافتراضي من لغة الجهاز، واتجاه RTL/LTR تلقائي.
 - مشغّل HLS/DASH/ملفات مباشرة مع بروكسي بث داخلي (`/api/stream`) محمي ضد SSRF للروابط المقيدة بـ CORS.
-- هوية مجهولة عبر Supabase Anonymous Auth، من غير تسجيل تقليدي.
+- هوية مجهولة عبر Firebase Anonymous Auth، من غير تسجيل تقليدي.
 - PWA قابل للتثبيت، وصفحة هبوط بـ Canvas ثلاثي الأبعاد يحترم `prefers-reduced-motion`.
 
 ## البنية / Architecture
@@ -30,20 +30,24 @@ src/
     i18n.ts             القواميس الثمانية وكشف اللغة والاتجاه
     sync.ts             منطق مزامنة نقي قابل للاختبار
     translateCore.ts    منطق الترجمة (MyMemory) مشترك بين Functions والتطوير
-    supabase.ts         العميل والهوية المجهولة والبروفايل
+    backend.ts         طبقة بيانات Firebase والهوية المجهولة والبروفايل
+    joinCore.ts        التحقق من الرقم السري على السيرفر
     player/             محرك HLS/DASH وبروكسي البث وتصنيف الروابط
 functions/api/
   stream.ts             بروكسي البث على Cloudflare Pages
   stream/p/[[path]].ts  وضع المسار لبث DASH
   translate.ts          ترجمة الشات على Cloudflare Pages
-supabase/schema.sql     مخطط قاعدة البيانات كاملًا مع RLS وRPCs وRealtime
-test/                   اختبارات Vitest للمزامنة والترجمة وi18n
+  join-room.ts          الانضمام لغرف الرقم السري على Cloudflare Pages
+database.rules.json     قواعد أمان Firebase Realtime Database
+MIGRATION.md            نموذج البيانات وقرارات الأمان
+test/                   اختبارات Vitest للمزامنة والترجمة وi18n والانضمام
 ```
 
-قاعدة البيانات: `profiles`, `rooms`, `room_members`, `messages`, `message_translations`
-مع Row Level Security على كل جدول، ودوال `join_room` (تحقق PIN على السيرفر)
-و`server_now` (معايرة الساعة)، وRealtime على الغرف والأعضاء والرسائل والترجمات.
-عمود `pin_hash` غير مكشوف للعميل أبدًا بصلاحيات أعمدة منفصلة.
+قاعدة البيانات: Firebase Realtime Database (مشروع `cinesahra-app`) بعقد
+`profiles`, `roomIndex`, `rooms`, `roomSecrets` وقواعد أمان في
+`database.rules.json`. هاش الرقم السري في `roomSecrets` غير قابل للقراءة
+من أي عميل، والانضمام لغرف الرقم السري يمر فقط عبر `/api/join-room`.
+التفاصيل في `MIGRATION.md`.
 
 ## التشغيل محليًا / Local development
 
@@ -57,10 +61,14 @@ npm run dev                  # http://localhost:5000
 
 | المتغير | الوصف |
 |---|---|
-| `VITE_SUPABASE_URL` | رابط مشروع Supabase |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | المفتاح العام publishable، آمن للواجهة لأن RLS يحمي البيانات. لا تضع مفتاح secret أبدًا. |
+| `VITE_FIREBASE_API_KEY` | مفتاح Firebase العام للويب (معرّف عام، قواعد الأمان تحمي البيانات) |
+| `VITE_FIREBASE_AUTH_DOMAIN` | نطاق Firebase Auth |
+| `VITE_FIREBASE_DATABASE_URL` | رابط Realtime Database |
+| `VITE_FIREBASE_PROJECT_ID` | معرّف مشروع Firebase |
+| `VITE_FIREBASE_APP_ID` | معرّف تطبيق الويب |
+| `FIREBASE_SERVICE_ACCOUNT` | سر Cloudflare Pages فقط (JSON حساب خدمة) لانضمام غرف الرقم السري. لا يوضع في الكود أو Git أبدًا. |
 
-في التطوير المحلي يعمل `/api/stream` و`/api/translate` من نفس كود الإنتاج عبر إضافة Vite.
+في التطوير المحلي يعمل `/api/stream` و`/api/translate` و`/api/join-room` من نفس كود الإنتاج عبر إضافة Vite.
 
 ## الفحص / Checks
 
@@ -74,7 +82,7 @@ npm run build
 ## النشر / Deployment
 
 Cloudflare Pages: أمر البناء `npm run build` ومجلد الإخراج `dist`،
-مع ضبط متغيري البيئة أعلاه في إعدادات المشروع. مجلد `functions/` يُنشر تلقائيًا
+مع ضبط متغيرات `VITE_FIREBASE_*` وسر `FIREBASE_SERVICE_ACCOUNT` في إعدادات المشروع. مجلد `functions/` يُنشر تلقائيًا
 كـ Pages Functions، و`public/_headers` و`public/_redirects` يضبطان الأمان والتوجيه.
 
 ## ملاحظات تصميم / Design notes

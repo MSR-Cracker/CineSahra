@@ -16,6 +16,7 @@ export interface Room {
   video_url: string;
   poster_url: string | null;
   is_public: boolean;
+  has_pin: boolean;
   playback_state: 'playing' | 'paused';
   position_seconds: number;
   playback_rate: number;
