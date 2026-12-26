@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { handleJoinRoomRequest, verifyPin } from '../src/lib/joinCore';
 
 async function hashPinForTest(pin: string): Promise<string> {
-  const iterations = 210_000;
+  const iterations = 100_000;
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, keyMaterial, 256);
@@ -21,6 +21,8 @@ describe('verifyPin', () => {
   it('rejects malformed stored hashes', async () => {
     expect(await verifyPin('123456', 'plaintext')).toBe(false);
     expect(await verifyPin('123456', 'pbkdf2-sha256$10$AAAA$AAAA')).toBe(false);
+    // Above the Workers PBKDF2 cap: refuse, never throw.
+    expect(await verifyPin('123456', 'pbkdf2-sha256$210000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')).toBe(false);
   });
 });
 

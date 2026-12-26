@@ -159,7 +159,9 @@ export async function verifyPin(pin: string, stored: string): Promise<boolean> {
   const parts = stored.split('$');
   if (parts.length !== 4 || parts[0] !== 'pbkdf2-sha256') return false;
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 10_000 || iterations > 2_000_000) return false;
+  // Workers refuses PBKDF2 above 100k iterations; legacy hashes above the
+  // cap are unverifiable here and fail as invalid_pin, not server_error.
+  if (!Number.isInteger(iterations) || iterations < 10_000 || iterations > 100_000) return false;
   const salt = Uint8Array.from(atob(parts[2]), (c) => c.charCodeAt(0));
   const expected = Uint8Array.from(atob(parts[3]), (c) => c.charCodeAt(0));
   const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);

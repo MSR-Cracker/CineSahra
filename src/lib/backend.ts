@@ -177,7 +177,9 @@ export function generateRoomCode(): string {
  *  Only the hash is stored (in a node no client can read); verification
  *  happens server-side in /api/join-room. */
 export async function hashPin(pin: string): Promise<string> {
-  const iterations = 210_000;
+  // Cloudflare Workers caps WebCrypto PBKDF2 at 100k iterations; a hash
+  // derived above that in the browser can never be verified server-side.
+  const iterations = 100_000;
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(

@@ -39,7 +39,8 @@ temporarily as a backup deployment of the same build.
 ## Security decisions
 
 - PINs are never stored in plaintext and never checked in the browser.
-  The owner's browser derives a PBKDF2-SHA256 hash (210k iterations,
+  The owner's browser derives a PBKDF2-SHA256 hash (100k iterations, the
+  Cloudflare Workers WebCrypto cap,
   random salt) at creation and writes it to the unreadable
   `roomSecrets/{code}` node.
 - Joining a PIN room goes through the Cloudflare Pages Function
