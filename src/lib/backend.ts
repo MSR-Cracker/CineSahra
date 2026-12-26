@@ -30,6 +30,7 @@ import {
   push,
   query,
   ref,
+  remove,
   serverTimestamp,
   set,
   update,
@@ -339,7 +340,10 @@ export async function createRoom(ownerId: string, form: RoomFormData): Promise<R
       try {
         await set(ref(db, `roomSecrets/${code}`), { pinHash, updatedAt: serverTimestamp() });
       } catch (error) {
-        await update(ref(db), { [`rooms/${code}`]: null, [`roomIndex/${code}`]: null }).catch(() => undefined);
+        // Single-path removes: multi-location deletes are rejected by the
+        // validation rules, sequential removes are not.
+        await remove(ref(db, `rooms/${code}`)).catch(() => undefined);
+        await remove(ref(db, `roomIndex/${code}`)).catch(() => undefined);
         throw error;
       }
     }
@@ -373,11 +377,12 @@ export async function updateRoom(code: string, form: RoomFormData): Promise<void
 }
 
 export async function deleteRoom(code: string): Promise<void> {
-  await update(ref(db), {
-    [`rooms/${code}`]: null,
-    [`roomIndex/${code}`]: null,
-    [`roomSecrets/${code}`]: null,
-  });
+  // Sequential single-path removes: a multi-location delete update is
+  // rejected by the RTDB validation rules (verified live), removes pass.
+  // Secret first, while the room still proves ownership to the rules.
+  await remove(ref(db, `roomSecrets/${code}`)).catch(() => undefined);
+  await remove(ref(db, `rooms/${code}`));
+  await remove(ref(db, `roomIndex/${code}`));
 }
 
 export type JoinErrorKind = 'needs_pin' | 'invalid_pin' | 'not_found' | 'not_configured' | 'rate_limited' | 'generic';
